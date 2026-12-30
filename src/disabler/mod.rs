@@ -42,6 +42,7 @@ use call_hook::CallHook;
 use closure_ffi::BareFnOnce;
 use pelite::pe64::{Pe, PeObject, PeView};
 use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
+use windows_sys::Win32::System::Threading::{INFINITE, WaitOnAddress, WakeByAddressAll};
 
 use crate::analysis::entry_point::MsvcEntryPoint;
 use crate::disabler::steamstub::neuter_steamstub;
@@ -262,7 +263,7 @@ where
         }
 
         ctx.wait_done.store(1, Ordering::SeqCst);
-        atomic_wait::wake_all(&ctx.wait_done);
+        unsafe { WakeByAddressAll(&ctx.wait_done as *const AtomicU32 as *const _) };
     }
 
     unsafe fn schedule_after_arxan_inner() {
@@ -355,7 +356,15 @@ where
 
         std::thread::spawn(|| {
             while ctx.wait_done.load(Ordering::SeqCst) != 1 {
-                atomic_wait::wait(&ctx.wait_done, 0);
+                let expected: u32 = 0;
+                unsafe {
+                    WaitOnAddress(
+                        &ctx.wait_done as *const AtomicU32 as *const _,
+                        &expected as *const u32 as *const _,
+                        size_of::<u32>(),
+                        INFINITE,
+                    );
+                }
             }
             log::debug!("flushing callback functions");
 
