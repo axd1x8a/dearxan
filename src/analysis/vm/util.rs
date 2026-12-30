@@ -16,19 +16,16 @@ pub fn is_cmov(mnemonic: Mnemonic) -> bool {
 pub fn format_step_state<I: super::ImageView, D: Clone>(step: &super::RunStep<'_, I, D>) -> String {
     use std::fmt::Write;
 
-    use iced_x86::{FastFormatter, InstructionInfoFactory};
+    use iced_x86::InstructionInfoFactory;
 
-    let mut formatter = FastFormatter::new();
     let mut instr_factory = InstructionInfoFactory::new();
-    let mut step_info = String::new();
-
-    formatter.format(step.instruction, &mut step_info);
-    step_info = format!(
-        "B{:02} F{:02} {:x} RSP = {:08x}\t{step_info}\n\t",
+    let mut step_info = format!(
+        "B{:02} F{:02} {:x} RSP = {:08x}\t{:?}\n\t",
         step.branch_count,
         step.past_forks.len(),
         step.instruction.ip(),
         step.state.registers.rsp().unwrap_or(0),
+        step.instruction,
     );
 
     let instr_info = instr_factory.info(step.instruction);
