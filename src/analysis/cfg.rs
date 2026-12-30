@@ -151,7 +151,9 @@ impl<I: ImageView, D: Clone> ArxanCfgVisitor<I, D> {
         };
 
         let oob_or_visited = match call.target_ip {
-            Some(t) => step.state.memory.image().read(t, 1).is_none() || visited.contains_key(&t),
+            Some(t) => {
+                step.state.memory.image().read_exec(t, 1).is_none() || visited.contains_key(&t)
+            }
             None => true,
         };
 

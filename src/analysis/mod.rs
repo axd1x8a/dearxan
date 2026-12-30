@@ -51,7 +51,10 @@ fn find_test_rsp_instructions<I: ImageView>(image: &I) -> Vec<u64> {
 
     const TEST_RSP_15: &[u8] = b"\x48\xf7\xc4\x0f\x00\x00\x00";
 
-    let sections = image.sections().collect::<Vec<_>>();
+    let sections = image
+        .sections()
+        .filter(|&(va, slice)| !slice.is_empty() && image.read_exec(va, 1).is_some())
+        .collect::<Vec<_>>();
 
     #[cfg(not(feature = "rayon"))]
     return sections

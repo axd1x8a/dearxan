@@ -211,7 +211,7 @@ impl<I: ImageView, D: Clone> ProgramState<I, D> {
             } = &mut tail[0];
 
             let Some((ip, instr_bytes)) =
-                state.rip.and_then(|ip| state.memory.image().read(ip, 1).map(|b| (ip, b)))
+                state.rip.and_then(|ip| state.memory.image().read_exec(ip, 1).map(|b| (ip, b)))
             else {
                 execution_path.truncate(*fork_index);
                 fork_stack.pop();

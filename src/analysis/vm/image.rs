@@ -30,6 +30,15 @@ pub trait ImageView: Clone {
     /// Returns the longest possible contiguous readable slice, and [`None`] if the address is
     /// out-of-bounds or less than `min_size` bytes can be read.
     fn read(&self, va: u64, min_size: usize) -> Option<&[u8]>;
+
+    /// Attempt to read at least `min_size` bytes of executable code at the virtual address `va`.
+    ///
+    /// Returns the longest possible contiguous readable slice within an executable section, and
+    /// [`None`] if the address is out-of-bounds, not in an executable section, or less than
+    /// `min_size` bytes can be read.
+    fn read_exec(&self, va: u64, min_size: usize) -> Option<&[u8]> {
+        self.read(va, min_size)
+    }
 }
 
 impl<I: ImageView> ImageView for &I {
@@ -47,6 +56,10 @@ impl<I: ImageView> ImageView for &I {
 
     fn read(&self, va: u64, min_size: usize) -> Option<&[u8]> {
         (*self).read(va, min_size)
+    }
+
+    fn read_exec(&self, va: u64, min_size: usize) -> Option<&[u8]> {
+        (*self).read_exec(va, min_size)
     }
 }
 
@@ -84,6 +97,17 @@ impl ImageView for PeView<'_> {
 
     fn read(&self, va: u64, min_size: usize) -> Option<&[u8]> {
         pelite::pe64::Pe::read(self, va, min_size, 1).ok()
+    }
+
+    fn read_exec(&self, va: u64, min_size: usize) -> Option<&[u8]> {
+        let rva = self.va_to_rva(va).ok()?;
+        let section = self.section_headers().by_rva(rva)?;
+        if section.Characteristics & pelite::image::IMAGE_SCN_MEM_EXECUTE == 0 {
+            return None;
+        }
+        let section_bytes = self.get_section_bytes(section).ok()?;
+        let offset = (rva - section.VirtualAddress) as usize;
+        section_bytes.get(offset..).filter(|bytes| bytes.len() >= min_size)
     }
 }
 
